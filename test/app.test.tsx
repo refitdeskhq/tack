@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { App } from '../src/App'
@@ -71,6 +71,15 @@ describe('hard cases', () => {
     await user.keyboard('xjx'); await user.keyboard('l'); const bug = screen.getByRole('option', { name: /Bug/ }); expect(within(bug).getByText('some')).toBeTruthy()
     await user.click(bug); const ids = [...document.querySelectorAll('.row.picked')].map(e => e.getAttribute('data-issue')!)
     expect(ids.every(i => t.get().issues.get(i)!.labels.includes('bug'))).toBe(true); expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+  it('on a phone, a long press lifts a card and stops the page from scrolling; a quick swipe does not', async () => {
+    await start({}, '#/board'); const card = document.querySelector<HTMLElement>('.card')!, touch = { pointerType: 'touch', clientX: 5, clientY: 5, button: 0 }
+    const scrolls = () => { const e = createEvent.touchMove(card); fireEvent(card, e); return !e.defaultPrevented }
+    fireEvent.pointerDown(card, touch); fireEvent.pointerMove(card, { ...touch, clientY: 40 }); await act(() => new Promise(r => setTimeout(r, 320)))
+    expect(document.querySelector('.ghost')).toBeNull(); expect(scrolls()).toBe(true); fireEvent.pointerUp(card, touch)
+    fireEvent.pointerDown(card, touch); await act(() => new Promise(r => setTimeout(r, 320)))
+    expect(document.querySelector('.ghost')).toBeTruthy(); expect(scrolls()).toBe(false)
+    fireEvent.pointerCancel(card, touch); expect(document.querySelector('.ghost')).toBeNull()
   })
   it('no matches, a missing issue, no issues at all', async () => {
     const a = await start({}, '#/all?q=zebra'); expect(screen.getByText('Nothing matches “zebra”')).toBeTruthy()

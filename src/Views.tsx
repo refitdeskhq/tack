@@ -1,5 +1,5 @@
 // The two ways to look at issues: a list and a board. Both draw the same groups and share one cursor.
-import { memo, useMemo, useRef, useState, type RefObject } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Face, Icon, PriorityIcon, StatusIcon } from './icons'
 import { LABELS, STATUSES, labelName, statusName, type Issue, type StatusId } from './model'
 import { Windowed } from './Windowed'
@@ -70,6 +70,13 @@ export function Board({ groups, cursor, selected, box, onCursor, onOpen, onSelec
   const held = useRef<{ id: string; x: number; y: number; card: HTMLElement; live: boolean; timer: number } | null>(null)
   const columns = useRef(new Map<StatusId, HTMLElement>())
 
+  // Once a finger has lifted a card, moving it must not scroll the page. React's own touch handlers can't stop that.
+  useEffect(() => {
+    const el = box.current!, hold = (e: TouchEvent) => { if (held.current?.live) e.preventDefault() }
+    el.addEventListener('touchmove', hold, { passive: false })
+    return () => el.removeEventListener('touchmove', hold)
+  }, [box])
+
   const place = (x: number, y: number): Drag['to'] => {
     for (const [status, el] of columns.current) {
       const r = el.getBoundingClientRect()
@@ -109,8 +116,7 @@ export function Board({ groups, cursor, selected, box, onCursor, onOpen, onSelec
           else { e.currentTarget.setPointerCapture(e.pointerId); lift(e.clientX, e.clientY) }
         }
       }}
-      onPointerUp={() => end(true)} onPointerCancel={() => end(false)}
-      onTouchMove={() => {}}>
+      onPointerUp={() => end(true)} onPointerCancel={() => end(false)}>
       {groups.map(g => {
         const follow = g.issues.findIndex(i => i.id === cursor)
         return (
